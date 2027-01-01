@@ -1,0 +1,30 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Do not include passwords, cookies, tokens or private account data. Report security problems privately (see SECURITY.md).
+  - type: input
+    id: browser
+    attributes: {label: Browser and version, placeholder: "Chrome or Edge, with version"}
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: Upsolve version, description: Shown at the top of the popup}
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes: {label: Steps to reproduce}
+    validations: {required: true}
+  - type: textarea
+    id: expected
+    attributes: {label: Expected behaviour}
+    validations: {required: true}
+  - type: textarea
+    id: actual
+    attributes: {label: Actual behaviour}
+    validations: {required: true}
+  - type: textarea
+    id: shots
+    attributes: {label: Screenshots or console errors}

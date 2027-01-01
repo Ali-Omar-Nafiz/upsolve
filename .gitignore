@@ -1,0 +1,22 @@
+# OS and editor
+.DS_Store
+Thumbs.db
+.vscode/
+*.swp
+*.swo
+*~
+
+# Dependencies, logs, temporary files
+node_modules/
+*.log
+*.tmp
+
+# Local secrets
+.env
+.env.*
+
+# Packaged builds and backups exported from the extension
+*.zip
+*.crx
+*.pem
+upsolve-backup*.json

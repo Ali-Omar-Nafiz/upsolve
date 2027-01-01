@@ -1,0 +1,1 @@
+const c=new AudioContext();for(const t of [0,.35,.7]){const o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g).connect(c.destination);o.start(c.currentTime+t);o.stop(c.currentTime+t+.2)}
