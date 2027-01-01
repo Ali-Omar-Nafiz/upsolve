@@ -4,6 +4,8 @@
 
 Upsolve is a Manifest V3 browser extension for **Google Chrome** and **Microsoft Edge**. It mainly enhances [Codeforces](https://codeforces.com) and also lists contests from AtCoder, LeetCode and CodeChef. It has no build step and no dependencies.
 
+**Video Demo:** https://www.youtube.com/watch?v=cTQ8dwx3SY0
+
 ## Features
 
 **Practice**
@@ -29,7 +31,7 @@ This list comes from the source code. The automated tests cover the underlying l
 
 ## Screenshots
 
-_Screenshots have not been added yet._
+*Screenshots have not been added yet.*
 
 | Placeholder | Suggested content |
 |---|---|
