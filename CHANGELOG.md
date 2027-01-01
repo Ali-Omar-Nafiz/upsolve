@@ -4,6 +4,7 @@ Reconstructed from preserved snapshots. Release dates are unknown. See [docs/VER
 
 ## Unreleased (current root; manifest still 1.5.0)
 Compared with the `1.5` snapshot:
+- Saving a problem no longer shows To Solve, Practicing and Completed twice: they are statuses, and Collection is optional.
 - The Compare button and other page buttons use the same blue as the popup.
 - Fixed the missing gap between the Save Problem card and the problem timer.
 - Compare now shows up to five users in total, and retries when the Codeforces API limits requests.

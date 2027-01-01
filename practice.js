@@ -50,11 +50,11 @@ function editor(key){
   const t=h('textarea',{rows:2,placeholder,value,oninput:()=>saver.push({[name]:t.value}),onblur:()=>saver.flush()});
   return h('label',{class:'field'},h('span',{},label),t);
  };
- const collection=h('select',{'aria-label':'Collection'},options(data.cols.map(c=>[c.id,c.name]),p.collection));
+ const collection=h('select',{'aria-label':'Collection'},options([['','None'],...Lib.lists(data.cols).map(c=>[c.id,c.name])],Lib.listOf(p.collection)));
  const status=h('select',{'aria-label':'Status'},options(Object.entries(Lib.STATUSES),p.status));
  const solved=h('select',{'aria-label':'How you solved it'},options([['','Not recorded'],...Object.entries(Lib.SOLVE_TYPES)],p.solveType));
- const sync=s=>{p=Lib.view(key,s[key],data.cols,meta);collection.value=p.collection;status.value=p.status;drawRevisit()};
- collection.onchange=()=>store.edit(s=>p.marked?Lib.move(s,[key],collection.value):Lib.save(s,key,{collectionId:collection.value})).then(sync);
+ const sync=s=>{p=Lib.view(key,s[key],data.cols,meta);collection.value=Lib.listOf(p.collection);status.value=p.status;drawRevisit()};
+ collection.onchange=()=>store.edit(s=>{const id=Lib.idFor(collection.value,Lib.status(s[key]));return p.marked?Lib.move(s,[key],id):Lib.save(s,key,{collectionId:id})}).then(sync);
  status.onchange=()=>store.edit(s=>Lib.setStatus(s,[key],status.value)).then(sync);
  solved.onchange=()=>store.edit(s=>Lib.update(s,key,{solveType:solved.value||null}));
  const box=h('div');
@@ -67,7 +67,7 @@ function editor(key){
  const flush=()=>saver.flush();
  addEventListener('pagehide',flush);
  const d=modal(p.id+' · '+p.name,[
-  h('div',{class:'two'},h('label',{class:'field'},h('span',{},'Collection'),collection),h('label',{class:'field'},h('span',{},'Status'),status)),
+  h('div',{class:'two'},h('label',{class:'field'},h('span',{},'Status'),status),h('label',{class:'field'},h('span',{},'Collection'),collection)),
   field('note','Key idea','The insight that cracks it',p.note),
   field('mistake','Mistake / observation','What tripped you up',p.mistake),
   field('nextAction','Next action','What to try next time',p.nextAction),
@@ -176,7 +176,7 @@ function row(p){
   state.selecting?box:null,
   h('div',{class:'main'},
    h('div',{class:'line'},h('span',{class:'pid'},p.id),title(p),ratingTag(p.rating)),
-   h('div',{class:'line meta'},colTag(p.collection),h('span',{class:'pill st-'+p.status},Lib.STATUSES[p.status]),revisitTag(p),
+   h('div',{class:'line meta'},Lib.listOf(p.collection)?colTag(p.collection):'',h('span',{class:'pill st-'+p.status},Lib.STATUSES[p.status]),revisitTag(p),
     p.hasNote?h('span',{class:'has-note',title:[p.note,p.mistake,p.nextAction].filter(Boolean).join('\n'),'aria-label':'Has a note'},upIcon('note',{size:12})):null,
     p.savedAt?h('span',{class:'when',title:'Saved '+new Date(p.savedAt).toLocaleString()},dateText(p.savedAt)):null),
    tagList(p)),

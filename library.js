@@ -15,6 +15,11 @@ const STATUSES={todo:'To solve',practicing:'Practicing',completed:'Completed'};
 const SOLVE_TYPES={solo:'Solved independently',hints:'Solved with hints',editorial:'Solved after editorial'};
 // status and these three collections follow each other; Upsolve, Important and custom ones stay put
 const FLOW={todo:'tosolve',practicing:'practicing',completed:'completed'};
+// the FLOW collections only repeat the status, so pickers offer the others; '' means none
+const inFlow=id=>Object.values(FLOW).includes(id);
+const lists=cols=>cols.filter(c=>!inFlow(c.id));
+const listOf=id=>inFlow(id)?'':id;
+const idFor=(list,s)=>list||FLOW[s];
 const obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const num=v=>{const n=typeof v==='string'&&v.trim()?Number(v):v;return Number.isFinite(n)&&n>0?n:null};
 const str=v=>typeof v==='string'?v:'';
@@ -174,7 +179,7 @@ function autosaver(write,onState=()=>{},ms=600){
  };
  return {push(p){patch={...patch,...p};onState('saving');clearTimeout(timer);timer=setTimeout(flush,ms)},flush};
 }
-return {DAY,DEFAULTS,COLORS,ICON_CHOICES,STATUSES,SOLVE_TYPES,collections,status,collectionOf,inDays,fromDateInput,revisitState,url,metaMap,view,all,filter,counts,
+return {DAY,DEFAULTS,COLORS,ICON_CHOICES,STATUSES,SOLVE_TYPES,collections,lists,listOf,idFor,status,collectionOf,inDays,fromDateInput,revisitState,url,metaMap,view,all,filter,counts,
  update,save,move,setStatus,remove,restore,schedule,revisited,unqueue,addCollection,editCollection,deleteCollection,autosaver};
 })();
 if(typeof module!=='undefined')module.exports=Lib;

@@ -51,6 +51,9 @@ a.throws(()=>Lib.deleteCollection(cfg,s,'tosolve'));
 let st=Lib.move({'1/A':{marked:true}},['1/A'],'practicing',T);a.equal(Lib.status(st['1/A']),'practicing');
 st=Lib.setStatus(st,['1/A'],'completed',T+1);a.equal(Lib.collectionOf(st['1/A'],Lib.collections()),'completed');
 st=Lib.move(st,['1/A'],'tosolve',T+2);a.equal(Lib.status(st['1/A']),'todo');
+// pickers offer only the collections that do not repeat the status
+a.deepEqual(Lib.lists(Lib.collections()).map(c=>c.id),['upsolve','important']);
+a.equal(Lib.listOf('practicing'),'');a.equal(Lib.idFor('', 'completed'),'completed');a.equal(Lib.idFor('upsolve','todo'),'upsolve');
 // a later Accepted verdict beats an earlier manual status
 a.equal(Lib.status({status:'todo',statusAt:T,solvedAt:T+1}),'completed');a.equal(Lib.status({status:'todo',statusAt:T+2,solvedAt:T+1}),'todo');
 // search, filter, sort

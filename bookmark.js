@@ -76,7 +76,7 @@ function popover(){
  if(layer.querySelector('.pop'))return close();
  close();
  const v=rec(),isSaved=!!v.marked,p=Lib.view(key,{name,...v},cols(),new Map());
- const collection=select('Collection',cols().map(c=>[c.id,c.name]),isSaved||v.collectionId?p.collection:'tosolve');
+ const collection=select('Collection',[['','None'],...Lib.lists(cols()).map(c=>[c.id,c.name])],isSaved||v.collectionId?Lib.listOf(p.collection):'');
  const status=select('Solving status',Object.entries(Lib.STATUSES),p.status);
  const area=(field,placeholder)=>el('textarea',{value:v[field]||'',placeholder,rows:2});
  const fields={note:area('note','Key idea (optional)'),mistake:area('mistake','What tripped you up'),nextAction:area('nextAction','What to try next time')};
@@ -92,20 +92,15 @@ function popover(){
   const saver=Lib.autosaver(patch=>edit(s=>Lib.update(s,key,patch)),s=>state.textContent={saving:'Saving…',saved:'Saved',error:'Not saved'}[s]);
   for(const [k,t] of Object.entries(fields)){t.oninput=()=>saver.push({[k]:t.value});t.onblur=()=>saver.flush()}
   flush=()=>saver.flush();
-  collection.onchange=async()=>{await edit(s=>Lib.move(s,[key],collection.value));status.value=Lib.status(rec())};
-  status.onchange=async()=>{await edit(s=>Lib.setStatus(s,[key],status.value));collection.value=Lib.collectionOf(rec(),cols())};
+  collection.onchange=()=>edit(s=>Lib.move(s,[key],Lib.idFor(collection.value,Lib.status(s[key]))));
+  status.onchange=()=>edit(s=>Lib.setStatus(s,[key],status.value));
   const schedule=()=>{const t=dueValue();if(t!==undefined)edit(s=>Lib.schedule(s,key,t))};
   due.onchange=()=>{date.hidden=due.value!=='date';schedule()};date.onchange=schedule;
   primary=button('primary','Done',()=>close(true),'Done');
  }else{
-  // status follows the three matching collections until you choose one yourself
-  let chosen=false;
-  status.onchange=()=>{chosen=true};
-  collection.onchange=()=>{const s={tosolve:'todo',practicing:'practicing',completed:'completed'}[collection.value];if(s&&!chosen)status.value=s};
   due.onchange=()=>{date.hidden=due.value!=='date'};
   primary=button('primary','Save problem',async()=>{
-   const t=dueValue(),extra={collectionId:collection.value};
-   if(chosen||status.value!==Lib.status(rec()))extra.status=status.value;
+   const t=dueValue(),extra={status:status.value,collectionId:Lib.idFor(collection.value,status.value)};
    for(const [k,f] of Object.entries(fields))if(f.value!==(v[k]||''))extra[k]=f.value;
    if(t)extra.due=t;
    primary.disabled=true;
@@ -114,7 +109,7 @@ function popover(){
  }
  const pop=el('div',{className:'pop'},
   el('div',{className:'head'},el('div',{},el('small',{textContent:id}),el('b',{textContent:name||v.name||id})),button('icon','Close',()=>close(true),upIcon('x',{size:14}))),
-  el('div',{className:'two'},label('Collection',collection),label('Status',status)),
+  el('div',{className:'two'},label('Status',status),label('Collection',collection)),
   label('Key idea',fields.note),more,el('div',{className:'foot'},state,primary));
  pop.setAttribute('role','dialog');pop.setAttribute('aria-label',(isSaved?'Edit ':'Save ')+id);
  layer.append(pop);card.querySelector('[aria-expanded]')?.setAttribute('aria-expanded','true');
@@ -125,7 +120,7 @@ function draw(){
  if(v.marked){
   const c=cols().find(x=>x.id===Lib.collectionOf(v,cols()));
   card.replaceChildren(
-   el('div',{className:'state'},upIcon('bookmark',{fill:true,size:20}),el('div',{},el('b',{textContent:'Saved'}),el('small',{textContent:c.name+' · '+Lib.STATUSES[Lib.status(v)]}))),
+   el('div',{className:'state'},upIcon('bookmark',{fill:true,size:20}),el('div',{},el('b',{textContent:'Saved'}),el('small',{textContent:[Lib.STATUSES[Lib.status(v)],Lib.listOf(c.id)&&c.name].filter(Boolean).join(' · ')}))),
    button('icon edit','Edit saved problem',popover,upIcon('pencil')),
    button('icon bad','Remove bookmark',async()=>{close();removed=true;await edit(s=>Lib.remove(s,[key]))},upIcon('trash')));
  }else{
