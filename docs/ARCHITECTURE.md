@@ -1,6 +1,6 @@
 # Architecture
 
-Plain JavaScript, CSS and HTML under Manifest V3. Scripts share globals (`U`, `Lib`) and load in the order set by `manifest.json` and `popup.html`.
+Plain JavaScript, CSS and HTML under Manifest V3. Scripts share globals (`U`, `Lib`, `Act`, `Pset`, `Editor`) and load in the order set by `manifest.json` and `popup.html`.
 
 ## Modules
 
@@ -8,8 +8,13 @@ Plain JavaScript, CSS and HTML under Manifest V3. Scripts share globals (`U`, `L
 |---|---|---|
 | `shared.js` | everywhere | `U`: time maths, statistics, rating prediction, reminder planning, Codeforces API queue, storage helpers |
 | `library.js` | pages, popup | `Lib`: pure library logic (collections, status, filters, revisit, autosave) |
+| `activity.js` | everywhere | `Act`: pure logic for solve time, editorial use, status and screen time |
+| `tracker.js` | Codeforces pages | Screen-time ticks, editorial visits, submission checks |
+| `problemset.js` | problemset | `Pset`: division filter logic |
+| `paste.js` | problem pages | paste box that fills the native submit form |
+| `screen.js` | popup | Codeforces Activity tab |
 | `icons.js` | pages, popup | Inline SVG icons |
-| `bg.js` | service worker | Contest fetching, alarms, notifications, timer sound |
+| `bg.js` | service worker | Only writer of shared data; submission sync, contest fetching, alarms, notifications, sound |
 | `sound.html`, `sound.js` | offscreen document | The beep |
 | `popup.html`, `popup.css`, `popup.js` | popup | Contests, timer, settings |
 | `ui.js` | popup | Element builder, toasts, dialogs, serialized library writes |
@@ -28,5 +33,16 @@ Everything is in `chrome.storage.local`. `saved` is keyed `"contestId/index"`; c
 
 Timers are stored as timestamps, so sleeping tabs stay accurate. The comparison handle list is kept in the page's `localStorage`.
 
+Added in 1.6:
+
+| Key | Content |
+|---|---|
+| `solves` | per problem: opened, session start, Accepted time, submission ID, duration, editorial time |
+| `subs:<handle>` | solved and attempted problems and the last submission read; full history is fetched once, then only new pages |
+| `screen`, `screenLast` | milliseconds per local date and category; the end of the last counted interval |
+| `visits`, `editorials` | first editorial visit per contest; blog entry to contest |
+
+Content scripts and the popup send messages (`lib`, `open`, `tick`, `editorial`, `sync`, `accepted`) to the service worker, which applies them one at a time.
+
 ## Colors
-Popup tokens are in `popup.css`, page tokens in `content.css`, and the save card has its own in `bookmark.js`. Change the accent in all three. The variant in `archive/versions/upsolve-1.5-variant-1` explored a single `theme.css`.
+Popup tokens are in `popup.css`, page tokens in `content.css`, and the save card has its own in `bookmark.js`. Change the accent in all three. 

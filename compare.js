@@ -18,16 +18,17 @@ async function ratings(handle){
   await new Promise(done=>setTimeout(done,2100));
  }
 }
+const tell=(text,kind)=>{note.className='up-status up-'+kind;note.textContent=text};
 async function add(handle){
  if(same(handle,owner)||users.some(u=>same(u.handle,handle)))return;
- if(users.length+1>=MAX){note.textContent=`You can compare at most ${MAX} users in total, including this profile.`;return}
- note.textContent=`Loading ${handle}…`;
+ if(users.length+1>=MAX){tell(`Limit is ${MAX} users`,'error');return}
+ tell(`Loading ${handle}…`,'loading');
  try{
   const result=await ratings(handle);
   if(!result.length)throw Error('no rated contests');
   users.push({handle:result[0].handle,color:COLORS.find(c=>!users.some(u=>u.color===c)),data:result.map(r=>[r.ratingUpdateTimeSeconds*1000,r.newRating])});
-  note.textContent='';
- }catch(e){note.textContent=`Couldn’t add ${handle}: ${e.message}.`}
+  tell(`Added ${handle}`,'ok');
+ }catch(e){tell(`${handle}: ${e.message}`,'error')}
  draw();
 }
 function draw(){
@@ -45,7 +46,7 @@ function draw(){
 const save=()=>{if(mine)try{localStorage.setItem(KEY,JSON.stringify(users.map(u=>u.handle)))}catch{}};
 async function init(){
  box=el('div','','up-compare');const form=el('form'),input=el('input'),button=el('button','Compare','up-btn');
- input.placeholder='Handles, e.g. tourist, jiangly';input.ariaLabel='Handles to compare';chips=el('span');note=el('span','','up-note');
+ input.placeholder='Handles, e.g. tourist, jiangly';input.ariaLabel='Handles to compare';chips=el('span');note=el('span');
  form.append(input,button);box.append(form,chips,note);
  const graph=document.querySelector(holder);(graph.closest('.roundbox')||graph).before(box);
  form.onsubmit=async e=>{e.preventDefault();const asked=input.value.split(/[\s,;]+/).filter(Boolean);input.value='';for(const h of asked)await enqueue(h);save()};

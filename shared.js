@@ -1,5 +1,15 @@
 const U={
- defaults:{hideRatings:true,hideTags:true,notify:true,problemTimer:true,profileStats:true,dates:true,standingsTools:true,divisions:true,compare:true,sound:true,delay:0,warn:5},
+ // the same feedback pill everywhere; ms clears it after that long
+ statusCSS:`.up-status{--c:#4a5fe0;display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:4px 10px;border:1px solid #8885;border-radius:8px;background:#8881;color:inherit;font:600 11px/1.4 Inter,system-ui,sans-serif;text-align:left}
+.up-status:empty{display:none}.up-status::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--c)}
+.up-status.up-ok{--c:#16a34a}.up-status.up-error{--c:#dc2626}.up-status.up-wait{--c:#ca8a04}
+.up-status.up-loading::before,.up-status.up-wait::before{box-sizing:border-box;width:10px;height:10px;background:none;border:2px solid var(--c);border-top-color:transparent;animation:up-turn .7s linear infinite}
+@keyframes up-turn{to{transform:rotate(1turn)}}`,
+ tell(node,text,kind='info',ms){
+  clearTimeout(node.upTimer);node.className='up-status up-'+kind;node.textContent=text;node.setAttribute('role','status');
+  if(ms)node.upTimer=setTimeout(()=>node.textContent='',ms);
+ },
+ defaults:{hideRatings:true,hideTags:true,notify:true,problemTimer:true,profileStats:true,dates:true,standingsTools:true,divisions:true,compare:true,sound:true,delay:0,warn:5,screenTime:true,idle:5},
  elapsed:(t,now=Date.now())=>t?t.acc+(t.running?Math.max(0,now-t.start):0):0,
  start:(t,now=Date.now())=>t.running?t:{...t,running:true,start:now},
  pause:(t,now=Date.now())=>({...t,acc:U.elapsed(t,now),running:false}),
@@ -46,11 +56,19 @@ const U={
    const t=r.match(/<time[^>]*>([^<]+)</),l=r.match(/href="\/contests\/([^"]+)"[^>]*>([^<]+)</),d=r.match(/>(\d+):(\d\d)</);
    return t&&l&&d?[{id:'ac'+l[1],site:'AC',name:l[2],start:Date.parse(t[1].replace(' ','T').replace(/(\d\d)(\d\d)$/,'$1:$2')),dur:(d[1]*60+ +d[2])*60000,url:'https://atcoder.jp/contests/'+l[1]}]:[]});
  },
+ // the user's newest submissions, asked from a Codeforces page. skew converts Codeforces time to this computer's clock.
+ async recent(handle,count=20){
+  const res=await fetch(`/api/user.status?handle=${encodeURIComponent(handle)}&from=1&count=${count}`,{cache:'no-store'});
+  const j=await res.json();if(j.status!=='OK')throw Error(j.comment||'Codeforces did not answer.');
+  const server=Date.parse(res.headers.get('date')||''),diff=Date.now()-server;
+  const skew=Number.isFinite(diff)&&Math.abs(diff)>5000?diff:0;
+  return j.result.map(s=>({...s,creationTimeSeconds:s.creationTimeSeconds+Math.round(skew/1000)}));
+ },
  last:0,queue:Promise.resolve(),
  api(q,gap=2000){
   const run=async()=>{for(let tries=0;;tries++){
    await new Promise(r=>setTimeout(r,Math.max(0,U.last+gap*(tries+1)-Date.now())));U.last=Date.now();
-   let j;try{j=await(await fetch('https://codeforces.com/api/'+q,{credentials:'omit'})).json()}catch{if(tries<2)continue;throw Error('Codeforces sent no data. It may be busy or limiting the API; try again in a minute.')}
+   let j;try{j=await(await fetch('https://codeforces.com/api/'+q,{credentials:'omit'})).json()}catch{if(tries<2)continue;throw Error('Codeforces is busy. Try again in a minute.')}
    if(j.status==='OK')return j.result;
    if(/limit/i.test(j.comment)&&tries<2)continue;
    throw Error(j.comment)}};
@@ -58,9 +76,23 @@ const U={
  },
  async problems(){
   let d=await U.get('ps');
-  if(!d||Date.now()-d.at>86400000){const r=await U.api('problemset.problems');d={at:Date.now(),list:r.problems.map(p=>[p.contestId,p.index,p.name,p.rating,p.tags])};await U.set('ps',d)}
+  if(!d||d.v!==2||Date.now()-d.at>86400000){
+   const r=await U.api('problemset.problems'),count=new Map((r.problemStatistics||[]).map(p=>[p.contestId+'/'+p.index,p.solvedCount]));
+   d={at:Date.now(),v:2,list:r.problems.map(p=>[p.contestId,p.index,p.name,p.rating,p.tags,count.get(p.contestId+'/'+p.index)])};await U.set('ps',d)}
   return d.list;
  },
+ async contests(){
+  let d=await U.get('dates');
+  if(!d||Date.now()-d.at>86400000){d={at:Date.now(),map:Object.fromEntries((await U.api('contest.list?gym=false')).map(c=>[c.id,[c.startTimeSeconds,c.name]]))};await U.set('dates',d)}
+  return d.map;
+ },
+ // the service worker is the only writer of shared data, so tabs and the popup cannot overwrite each other
+ async send(msg){
+  const r=await chrome.runtime.sendMessage(msg);
+  if(!r?.ok)throw Error(r?.error||'Upsolve could not reach its background worker. Reload the page.');
+  return r.result;
+ },
+ lib:(op,...args)=>U.send({type:'lib',op,args}),
  // Chrome drops {key: undefined} from a defaults object, so ask by name when there is no default
  async get(k,d){return (await chrome.storage.local.get(d===undefined?k:{[k]:d}))[k]},
  set:(k,v)=>chrome.storage.local.set({[k]:v})

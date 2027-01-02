@@ -34,7 +34,7 @@ html.up-dark :is(.roundbox-lt,.roundbox-rt,.roundbox-lb,.roundbox-rb,.lt,.rt,.lb
 html.up-dark :is(.verdict-accepted,.verdict-accepted span){color:#3ddc6f!important}
 html.up-dark .verdict-rejected{color:#ff7474!important}
 html.up-dark .tex-formula,html.up-dark #header img{filter:invert(1) hue-rotate(180deg)}
-.up-filter{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:.6em 0;font:13px Inter,system-ui,sans-serif}.up-filter>[hidden]{display:none}.up-filter>.up-btn:last-child{margin-left:auto}
+.up-filter{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:.6em 0;font:13px Inter,system-ui,sans-serif}.up-filter>[hidden]{display:none}.up-filter>.up-btn:last-child{margin-left:auto}
 table.up-table{width:100%;border-collapse:collapse;text-align:center;margin-bottom:1em}table.up-table th,table.up-table td{border:1px solid var(--up-line);padding:5px}table.up-table td.dark{background:var(--up-soft)}
 .up-col{text-align:center;min-width:4em;white-space:nowrap}.up-note{color:var(--up-mute);font-size:11px}
 .up-plus{color:#0a8f3c!important;font-weight:700}.up-minus{color:#d12f2f!important;font-weight:700}.up-delta{text-align:center;min-width:36px}
@@ -44,10 +44,30 @@ table.standings tr.up-me>td{background:var(--up-me)!important;font-weight:700}ta
 .up-filter .up-group{display:inline-flex;gap:2px;padding:3px;background:var(--up-soft);border:1px solid var(--up-line);border-radius:10px}
 .up-filter .up-group .up-btn{margin:0;padding:5px 12px;border:0;border-radius:7px;background:transparent;color:var(--up-a)}
 .up-filter .up-group .up-btn:hover{background:var(--up-card);filter:none}.up-filter .up-group .up-btn[aria-pressed=true]{background:var(--up-a);color:var(--up-a-fg)}
-.up-compare{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:1em 0 .5em;font:13px Inter,system-ui,sans-serif}.up-compare form{display:flex;gap:4px;align-items:center}
+.up-compare{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:1em 0 .5em;font:13px Inter,system-ui,sans-serif}.up-compare form{display:flex;gap:8px;align-items:center}
 .up-compare input{width:230px}
-.up-chip{display:inline-flex;gap:6px;align-items:center;padding:3px 8px;margin-right:4px;border:2px solid;border-radius:99px}.up-chip button{border:0;background:none;color:inherit;cursor:pointer}
+.up-chip{display:inline-flex;gap:8px;align-items:center;padding:3px 8px;margin-right:4px;border:2px solid;border-radius:99px}.up-chip button{border:0;background:none;color:inherit;cursor:pointer}
 html.up-amoled,html.up-amoled.up-dark body,html.up-amoled.up-dark #body,html.up-amoled.up-dark :is(.roundbox,.datatable,.datatable div,.problem-statement,.menu-box,table,tr,th,td,.sidebox,.caption){background-color:#000!important}
 @media(prefers-reduced-motion:reduce){.up-card *,.up-btn{transition:none!important}}
 /* One gap between sidebar cards. !important because page resets override the bookmark's :host margin. */
 .up-bookmark,#sidebar>.up-card{display:block;margin:0 0 13px!important}
+table.problems[hidden],.datatable[hidden],.pagination[hidden]{display:none!important}
+.up-pick .up-date{white-space:nowrap}
+.up-status{--c:#4a5fe0;display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:4px 10px;border:1px solid #8885;border-radius:8px;background:#8881;color:inherit;font:600 11px/1.4 Inter,system-ui,sans-serif;text-align:left}
+.up-status:empty{display:none}.up-status::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--c)}
+.up-status.up-ok{--c:#16a34a}.up-status.up-error{--c:#dc2626}.up-status.up-wait{--c:#ca8a04}
+.up-status.up-loading::before,.up-status.up-wait::before{box-sizing:border-box;width:10px;height:10px;background:none;border:2px solid var(--c);border-top-color:transparent;animation:up-turn .7s linear infinite}
+@keyframes up-turn{to{transform:rotate(1turn)}}
+/* solved and attempted rows stay visible on dark themes */
+html.up-dark table.problems tr.accepted-problem td{background:#1f3322!important}
+html.up-dark table.problems tr.rejected-problem td{background:#3a2426!important}
+html.up-dark :is(.user-gray){color:#aaa!important}
+html.up-dark .cell-passed-system-test,html.up-dark .cell-accepted{color:#3ddc6f!important}
+html.up-dark .cell-rejected{color:#ff7474!important}
+/* one 8px rhythm in sidebar cards and the division picker */
+#sidebar>.up-card>div,.up-line{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
+#sidebar>.up-card>div>div,#sidebar>.up-card>div>.up-time{flex:0 0 100%}
+#sidebar>.up-card>div>div{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
+#sidebar>.up-card button,#sidebar>.up-card select,#sidebar>.up-card input{margin:0}
+.up-paste{display:block;box-sizing:border-box;width:90%;max-width:240px;height:48px;min-height:40px;margin:8px auto 12px;padding:6px 8px;resize:vertical;font:11px/1.5 "JetBrains Mono",Consolas,monospace;border:1px solid var(--up-line);border-radius:8px;background:var(--up-soft);color:var(--up-fg)}
+.up-paste:focus{outline:0;border-color:var(--up-a)}

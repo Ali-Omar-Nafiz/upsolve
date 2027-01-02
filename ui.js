@@ -33,11 +33,10 @@ function confirmDialog(title,text,yes='Confirm'){
   const d=modal(title,h('p',{},text),[h('button',{type:'button',onclick:()=>d.close()},'Cancel'),h('button',{type:'button',class:'danger',onclick:()=>{ok=true;d.close()}},yes)],()=>done(ok));
  });
 }
-// read-modify-write, one at a time, and no write when nothing changed
+// library changes run in the service worker, one at a time, so no tab can overwrite another
 const store={
  chain:Promise.resolve(),
- edit(f){
-  const run=async()=>{const s=await U.get('saved',{}),next=f(s);if(next&&next!==s)await U.set('saved',next);return next};
-  const p=this.chain.then(run);this.chain=p.catch(e=>toast('Could not save: '+e.message,{tone:'error'}));return p;
+ edit(op,...args){
+  const p=this.chain.then(()=>U.lib(op,...args));this.chain=p.catch(e=>toast('Could not save: '+e.message,{tone:'error'}));return p;
  }
 };

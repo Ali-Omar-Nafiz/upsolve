@@ -1,11 +1,29 @@
 // Practice tab: Overview, Library, Revisit, Upsolve queue and Suggestions.
 (()=>{
-const state={panel:'overview',q:'',collection:'',status:'',tag:'',min:'',max:'',revisit:'',sort:'recent',view:'list',filtersOpen:false,selecting:false,limit:60};
+const state={panel:'overview',q:'',collection:'',status:'',tag:'',min:'',max:'',revisit:'',editorial:'',days:'',solvedSort:'solved',solvedShow:'',solvedDays:'',solvedLimit:60,sort:'recent',view:'list',filtersOpen:false,selecting:false,limit:60};
 const picked=new Set(),revealed=new Set();
-let data={saved:{},cfg:{},cols:Lib.collections(),items:[],study:null,goal:10,settings:U.defaults},meta=new Map();
-const panels={overview:'Overview',library:'Library',revisit:'Revisit',queue:'Queue',suggest:'Suggested'};
+let data={saved:{},cfg:{},cols:Lib.collections(),items:[],study:null,goal:10,settings:U.defaults,solves:{}},meta=new Map();
+const panels={overview:'Overview',library:'Library',solved:'Solved',revisit:'Revisit',queue:'Queue',suggest:'Suggested'};
 const dateText=t=>new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',...(new Date(t).getFullYear()===new Date().getFullYear()?{}:{year:'numeric'})});
-const colOf=id=>data.cols.find(c=>c.id===id)||data.cols[0];
+const colOf=id=>data.cols.find(c=>c.id===id)||{id:'',name:'No collection',color:'slate',icon:'bookmark'};
+const colChoices=()=>[['','No collection'],...data.cols.map(c=>[c.id,c.name])];
+const RANGES=[['','Any time'],['1','Today'],['7','Last 7 days'],['30','Last 30 days'],['365','Last year']];
+const editorialText=(r,at)=>{
+ if(!r?.editorialAt)return '';
+ if(at&&r.editorialAt>=at)return 'Editorial opened after solving';
+ const after=r.sessionStartedAt&&r.editorialAt>=r.sessionStartedAt?' after '+Act.span(r.editorialAt-r.sessionStartedAt):'';
+ return 'Editorial opened'+after+(at?' (before solving)':'');
+};
+// solving time, date and editorial use for one solved problem
+function solveLine(key,solvedAt){
+ const r=data.solves[key],at=r?.acceptedAt||solvedAt;
+ if(!at)return r?.editorialAt?h('div',{class:'line solve'},h('span',{},editorialText(r))):null;
+ const method=Act.classify(r||{acceptedAt:at});
+ return h('div',{class:'line solve'},
+  h('span',{title:'Solving time'},upIcon('timer',{size:11}),r?.durationMs?Act.span(r.durationMs):'Time unknown'),
+  h('span',{title:'Solved '+new Date(at).toLocaleString()},upIcon('check',{size:11}),dateText(at)),
+  h('span',{class:'m-'+method,title:editorialText(r,at)||null},upIcon('book',{size:11}),Act.METHODS[method]));
+}
 const colTag=id=>{const c=colOf(id);return h('span',{class:'col-tag tone-'+c.color},upIcon(c.icon,{size:11}),c.name)};
 const revisitText=p=>p.revisit==='overdue'?'Overdue since '+dateText(p.due):p.revisit==='today'?'Revisit today':'Revisit '+dateText(p.due);
 const revisitTag=p=>p.revisit==='none'?null:h('span',{class:'pill rv-'+p.revisit},upIcon('calendar',{size:11}),revisitText(p));
@@ -22,17 +40,17 @@ function tagList(p,max=3){
 }
 
 async function load(){
- const [saved,cfg,st,goal,ps,settings]=await Promise.all([U.get('saved',{}),U.get('collections',{}),U.get('study'),U.get('goal',10),U.get('ps'),U.get('settings',U.defaults)]);
+ const [saved,cfg,st,goal,ps,settings,solves]=await Promise.all([U.get('saved',{}),U.get('collections',{}),U.get('study'),U.get('goal',10),U.get('ps'),U.get('settings',U.defaults),U.get('solves',{})]);
  meta=Lib.metaMap(ps);
- data={saved,cfg,study:st,goal,settings,cols:Lib.collections(cfg),items:Lib.all(saved,cfg,meta)};
+ data={saved,cfg,study:st,goal,settings,solves,cols:Lib.collections(cfg),items:Lib.all(saved,cfg,meta,undefined,solves)};
  for(const k of picked)if(!saved[k]?.marked)picked.delete(k);
  if(state.collection&&!data.cols.some(c=>c.id===state.collection))state.collection='';
  draw();
 }
 
 /* ---------- actions ---------- */
-const edit=(f,message,undo)=>store.edit(f).then(()=>message&&toast(message,{undo}));
-const removeMarks=keys=>edit(s=>Lib.remove(s,keys),keys.length>1?`${keys.length} bookmarks removed`:'Bookmark removed',()=>store.edit(s=>Lib.restore(s,keys)));
+const edit=(op,args,message,undo)=>store.edit(op,...args).then(()=>message&&toast(message,{undo}));
+const removeMarks=keys=>edit('remove',[keys],keys.length>1?`${keys.length} bookmarks removed`:'Bookmark removed',()=>store.edit('restore',keys));
 const scheduleChoices=()=>[['Tomorrow',1],['3 days',3],['7 days',7],['14 days',14]];
 function schedulePicker(current,choose){
  const date=h('input',{type:'date','aria-label':'Custom revisit date',min:new Date(Lib.inDays(0)-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10)});
@@ -45,29 +63,29 @@ function editor(key){
  const v=data.saved[key];if(!v)return;
  let p=Lib.view(key,v,data.cols,meta);
  const saveState=h('span',{class:'save-state',role:'status'});
- const saver=Lib.autosaver(patch=>store.edit(s=>Lib.update(s,key,patch)),s=>saveState.textContent={saving:'Saving…',saved:'Saved',error:'Not saved'}[s]);
+ const saver=Lib.autosaver(patch=>store.edit('update',key,patch),s=>saveState.textContent={saving:'Saving…',saved:'Saved',error:'Not saved'}[s]);
  const field=(name,label,placeholder,value)=>{
   const t=h('textarea',{rows:2,placeholder,value,oninput:()=>saver.push({[name]:t.value}),onblur:()=>saver.flush()});
   return h('label',{class:'field'},h('span',{},label),t);
  };
- const collection=h('select',{'aria-label':'Collection'},options([['','None'],...Lib.lists(data.cols).map(c=>[c.id,c.name])],Lib.listOf(p.collection)));
- const status=h('select',{'aria-label':'Status'},options(Object.entries(Lib.STATUSES),p.status));
+ const collection=h('select',{'aria-label':'Collection'},options(colChoices(),p.collection));
+ const status=h('span',{class:'pill st-'+p.status,title:'Set automatically from your activity'},Lib.STATUSES[p.status]);
  const solved=h('select',{'aria-label':'How you solved it'},options([['','Not recorded'],...Object.entries(Lib.SOLVE_TYPES)],p.solveType));
- const sync=s=>{p=Lib.view(key,s[key],data.cols,meta);collection.value=Lib.listOf(p.collection);status.value=p.status;drawRevisit()};
- collection.onchange=()=>store.edit(s=>{const id=Lib.idFor(collection.value,Lib.status(s[key]));return p.marked?Lib.move(s,[key],id):Lib.save(s,key,{collectionId:id})}).then(sync);
- status.onchange=()=>store.edit(s=>Lib.setStatus(s,[key],status.value)).then(sync);
- solved.onchange=()=>store.edit(s=>Lib.update(s,key,{solveType:solved.value||null}));
+ const sync=s=>{p=Lib.view(key,s[key],data.cols,meta,undefined,data.solves[key]);collection.value=p.collection;drawRevisit()};
+ collection.onchange=()=>(p.marked?store.edit('move',[key],collection.value):store.edit('save',key,{collectionId:collection.value})).then(sync);
+ solved.onchange=()=>store.edit('update',key,{solveType:solved.value||null});
  const box=h('div');
  const drawRevisit=()=>box.replaceChildren(
   h('p',{class:'hint'},p.due?revisitText(p):'No revisit scheduled.'),
-  schedulePicker(p.due,t=>store.edit(s=>Lib.schedule(s,key,t)).then(sync)),
-  p.due?h('button',{type:'button',class:'link',onclick:()=>store.edit(s=>Lib.schedule(s,key,null)).then(sync)},'Cancel revisit'):'',
+  schedulePicker(p.due,t=>store.edit('schedule',key,t).then(sync)),
+  p.due?h('button',{type:'button',class:'link',onclick:()=>store.edit('schedule',key,null).then(sync)},'Cancel revisit'):'',
   p.history.length?h('p',{class:'hint'},'Revisited '+p.history.slice(-3).reverse().map(x=>dateText(x.at)+(Lib.SOLVE_TYPES[x.result]?' ('+Lib.SOLVE_TYPES[x.result].toLowerCase()+')':'')).join(', ')):'');
  drawRevisit();
  const flush=()=>saver.flush();
  addEventListener('pagehide',flush);
  const d=modal(p.id+' · '+p.name,[
-  h('div',{class:'two'},h('label',{class:'field'},h('span',{},'Status'),status),h('label',{class:'field'},h('span',{},'Collection'),collection)),
+  h('div',{class:'two'},h('div',{class:'field'},h('span',{},'Status (automatic)'),status),h('label',{class:'field'},h('span',{},'Collection'),collection)),
+  solveLine(key,p.solvedAt),
   field('note','Key idea','The insight that cracks it',p.note),
   field('mistake','Mistake / observation','What tripped you up',p.mistake),
   field('nextAction','Next action','What to try next time',p.nextAction),
@@ -82,7 +100,7 @@ function markRevisited(p){
  const d=modal('Revisited '+p.id,[
   h('div',{class:'field'},h('span',{},'How did it go? (optional)'),group([['Independently','solo'],['With hints','hints'],['After editorial','editorial']],()=>result,v=>result=result===v?'':v)),
   h('div',{class:'field'},h('span',{},'Try it again'),group([['No','' ],...scheduleChoices()],()=>next??'',v=>next=v||null))
- ],[h('button',{type:'button',onclick:()=>d.close()},'Cancel'),h('button',{type:'button',class:'primary',onclick:()=>{d.close();edit(s=>Lib.revisited(s,p.key,{result,next:next&&Lib.inDays(next)}),next?`Next revisit ${dateText(Lib.inDays(next))}`:'Marked as revisited')}},'Save')]);
+ ],[h('button',{type:'button',onclick:()=>d.close()},'Cancel'),h('button',{type:'button',class:'primary',onclick:()=>{d.close();edit('revisited',[p.key,{result,next:next&&Lib.inDays(next)}],next?`Next revisit ${dateText(Lib.inDays(next))}`:'Marked as revisited')}},'Save')]);
 }
 
 function collectionForm(c){
@@ -107,11 +125,11 @@ function collectionForm(c){
 }
 function deleteForm(c){
  const n=data.items.filter(p=>data.saved[p.key].collectionId===c.id).length;
- const to=h('select',{'aria-label':'Move problems to'},options(data.cols.filter(x=>x.id!==c.id).map(x=>[x.id,x.name]),'tosolve'));
+ const to=h('select',{'aria-label':'Move problems to'},options(colChoices().filter(x=>x[0]!==c.id),''));
  const d=modal(`Delete “${c.name}”?`,[h('p',{},n?`Its ${n} problem${n>1?'s':''} will be moved, not deleted.`:'This collection is empty.'),n?h('label',{class:'field'},h('span',{},'Move problems to'),to):null],
  [h('button',{type:'button',onclick:()=>d.close()},'Cancel'),h('button',{type:'button',class:'danger',onclick:async()=>{
-  const cfg=await U.get('collections',{});let next;
-  await store.edit(s=>{const r=Lib.deleteCollection(cfg,s,c.id,to.value);next=r.cfg;return r.saved});
+  const cfg=await U.get('collections',{}),next=Lib.deleteCollection(cfg,{},c.id,to.value).cfg;
+  await store.edit('dropCollection',c.id,to.value);
   await U.set('collections',next);d.close();toast('Collection deleted')}},'Delete collection')]);
 }
 function manageCollections(){
@@ -137,8 +155,8 @@ function overview(){
  document.querySelector('#recent').replaceChildren(...(recent.length?recent.map(p=>h('li',{class:'mini'},h('span',{class:'pid'},p.id),title(p),ratingTag(p.rating))):[h('li',{class:'hint'},'Problems you save from now on show up here.')]));
 }
 
-const filtersActive=()=>['collection','status','tag','min','max','revisit'].filter(k=>state[k]).length;
-function showLibrary(f){Object.assign(state,{q:'',collection:'',status:'',tag:'',min:'',max:'',revisit:'',limit:60},f);document.querySelector('#search').value='';go('library')}
+const filtersActive=()=>['collection','status','tag','min','max','revisit','editorial','days'].filter(k=>state[k]).length;
+function showLibrary(f){Object.assign(state,{q:'',collection:'',status:'',tag:'',min:'',max:'',revisit:'',editorial:'',days:'',limit:60},f);document.querySelector('#search').value='';go('library')}
 function visible(){return Lib.filter(data.items.filter(p=>p.marked),state,data.cols)}
 
 function library(){
@@ -155,7 +173,9 @@ function library(){
  document.querySelector('#filters').hidden=!state.filtersOpen;
  const fill=(id,list,value)=>{const s=document.querySelector(id);if(document.activeElement!==s)s.replaceChildren(...options(list,value))};
  fill('#fCollection',[['','Any collection'],...data.cols.map(x=>[x.id,x.name])],state.collection);
- fill('#fStatus',[['','Any status'],...Object.entries(Lib.STATUSES)],state.status);
+ fill('#fStatus',[['','Any status'],...Object.entries(Lib.STATUSES),['unsolved','Unsolved']],state.status);
+ fill('#fEditorial',[['','Any editorial use'],['opened','Editorial opened'],['none','No editorial detected']],state.editorial);
+ fill('#fDays',[['','Solved: any time'],...RANGES.slice(1).map(([v,l])=>[v,'Solved: '+l.toLowerCase()])],state.days);
  const tags=[...new Set(marked.flatMap(p=>p.tags))].sort();
  fill('#fTag',[['','Any tag'],...tags.map(t=>[t,t])],state.tag);
  fill('#fRevisit',[['','Any revisit'],['due','Due now'],['overdue','Overdue'],['upcoming','Scheduled'],['none','Not scheduled']],state.revisit);
@@ -176,9 +196,10 @@ function row(p){
   state.selecting?box:null,
   h('div',{class:'main'},
    h('div',{class:'line'},h('span',{class:'pid'},p.id),title(p),ratingTag(p.rating)),
-   h('div',{class:'line meta'},Lib.listOf(p.collection)?colTag(p.collection):'',h('span',{class:'pill st-'+p.status},Lib.STATUSES[p.status]),revisitTag(p),
+   h('div',{class:'line meta'},p.collection?colTag(p.collection):'',h('span',{class:'pill st-'+p.status},Lib.STATUSES[p.status]),revisitTag(p),
     p.hasNote?h('span',{class:'has-note',title:[p.note,p.mistake,p.nextAction].filter(Boolean).join('\n'),'aria-label':'Has a note'},upIcon('note',{size:12})):null,
     p.savedAt?h('span',{class:'when',title:'Saved '+new Date(p.savedAt).toLocaleString()},dateText(p.savedAt)):null),
+   solveLine(p.key,p.solvedAt),
    tagList(p)),
   h('div',{class:'actions'},iconBtn('pencil','Edit notes and details',()=>editor(p.key)),iconBtn('open','Open on Codeforces',()=>chrome.tabs.create({url:p.url})),iconBtn('trash','Remove bookmark',()=>removeMarks([p.key]),'quiet-danger')));
  return li;
@@ -186,15 +207,14 @@ function row(p){
 function bulkBar(list){
  const bar=document.querySelector('#bulk');bar.hidden=!state.selecting;if(!state.selecting)return;
  const keys=[...picked],none=!keys.length;
- const move=h('select',{'aria-label':'Move selected to collection',disabled:none},h('option',{value:''},'Move to…'),options(data.cols.map(c=>[c.id,c.name]),''));
- move.onchange=()=>{const id=move.value;if(id)edit(s=>Lib.move(s,keys,id),`${keys.length} moved to ${colOf(id).name}`)};
+ const move=h('select',{'aria-label':'Move selected to collection',disabled:none},h('option',{value:'-'},'Move to…'),options(colChoices(),'-'));
+ move.onchange=()=>{const id=move.value;if(id!=='-')edit('move',[keys,id],`${keys.length} moved to ${colOf(id).name}`)};
  const shown=list.map(p=>p.key),everything=shown.length>0&&shown.every(k=>picked.has(k));
  bar.replaceChildren(
   h('b',{},`${keys.length} selected`),
   h('button',{type:'button',class:'link',onclick:()=>{shown.forEach(k=>everything?picked.delete(k):picked.add(k));draw()}},everything?'Deselect all':'Select all'),
   h('button',{type:'button',class:'link',disabled:none,onclick:()=>{picked.clear();draw()}},'Clear selection'),
   h('div',{class:'bulk-actions'},move,
-   h('button',{type:'button',disabled:none,onclick:()=>edit(s=>Lib.setStatus(s,keys,'completed'),`${keys.length} marked completed`)},upIcon('check'),'Mark completed'),
    h('button',{type:'button',class:'danger',disabled:none,onclick:async()=>{
     if(await confirmDialog(`Remove ${keys.length} bookmark${keys.length>1?'s':''}?`,'Your notes are kept and come back if you save a problem again.','Remove')){picked.clear();removeMarks(keys)}}},upIcon('trash'),'Remove')));
 }
@@ -217,9 +237,9 @@ function queue(){
   h('div',{class:'main'},h('div',{class:'line'},h('span',{class:'pid'},p.id),title(p),ratingTag(p.rating)),
    h('div',{class:'line meta'},h('span',{class:'pill st-'+p.status},p.solvedAt?'Solved '+dateText(p.solvedAt):Lib.STATUSES[p.status]),p.savedAt?h('span',{class:'when'},'Saved '+dateText(p.savedAt)):null,revisitTag(p))),
   h('div',{class:'actions'},
-   p.marked?iconBtn('pencil','Edit saved problem',()=>editor(p.key)):iconBtn('bookmark','Save to library',()=>edit(s=>Lib.save(s,p.key,{name:p.name,rating:p.rating,tags:p.tags,collectionId:p.status==='completed'?'completed':'upsolve'}),'Saved to library')),
+   p.marked?iconBtn('pencil','Edit saved problem',()=>editor(p.key)):iconBtn('bookmark','Save to library',()=>edit('save',[p.key,{name:p.name,rating:p.rating,tags:p.tags,collectionId:'upsolve'}],'Saved to library')),
    iconBtn('open','Open on Codeforces',()=>chrome.tabs.create({url:p.url})),
-   iconBtn('x','Remove from queue',()=>edit(s=>Lib.unqueue(s,p.key),'Removed from queue'),'quiet-danger'))))
+   iconBtn('x','Remove from queue',()=>edit('unqueue',[p.key],'Removed from queue'),'quiet-danger'))))
   :[h('li',{class:'plain'},empty('inbox','Nothing to upsolve','Unsolved problems from your recent rounds land here after a refresh.'))]));
 }
 
@@ -229,12 +249,43 @@ function suggestions(){
   const p=Lib.view(s.k,{name:s.name,rating:s.rating},data.cols,meta),isSaved=!!data.saved[s.k]?.marked;
   return h('li',{class:'problem'},h('div',{class:'main'},h('div',{class:'line'},h('span',{class:'pid'},p.id),title(p),ratingTag(p.rating)),h('div',{class:'line meta'},h('span',{class:'tag'},s.tag))),
    h('div',{class:'actions'},h('button',{type:'button',class:'icon-btn'+(isSaved?' on':''),disabled:isSaved,title:isSaved?'Saved':'Bookmark','aria-label':isSaved?'Saved':'Bookmark '+p.name,
-     onclick:()=>edit(x=>Lib.save(x,s.k,{name:s.name,rating:s.rating,tags:meta.get(s.k)?.tags}),'Saved to library')},upIcon('bookmark',{fill:isSaved})),
+     onclick:()=>edit('save',[s.k,{name:s.name,rating:s.rating,tags:meta.get(s.k)?.tags}],'Saved to library')},upIcon('bookmark',{fill:isSaved})),
     iconBtn('open','Open on Codeforces',()=>chrome.tabs.create({url:p.url}))))})
   :[h('li',{class:'plain'},empty('target','No suggestions yet','Refresh with your handle on the Overview to find weak topics.'))]));
 }
 
-const renderers={overview,library,revisit,queue,suggest:suggestions};
+/* ---------- solve history: every recorded solve, bookmarked or not ---------- */
+function solved(){
+ const fill=(id,list,value)=>{const n=document.querySelector(id);if(document.activeElement!==n)n.replaceChildren(...options(list,value))};
+ fill('#sRange',RANGES,state.solvedDays);
+ fill('#sShow',[['','Completed'],['opened','Editorial opened'],['none','No editorial detected'],['unsolved','Unsolved']],state.solvedShow);
+ fill('#sSort',[['solved','Recently solved'],['fastest','Fastest solved'],['slowest','Slowest solved'],['high','Highest rated'],['low','Lowest rated'],['saved','Recently saved']],state.solvedSort);
+ const since=state.solvedDays?Lib.inDays(1-state.solvedDays):0;
+ const all=Object.entries(data.solves).map(([key,r])=>({key,...r,savedAt:data.saved[key]?.savedAt,saved:!!data.saved[key]?.marked}));
+ const done=all.filter(r=>r.acceptedAt>=since&&r.acceptedAt);
+ const t=Act.stats(done),tile=(label,text,hint)=>h('div',{class:'tile',title:hint||null},h('b',{},text),h('span',{},label));
+ const time=r=>r?Act.span(r.durationMs):'—';
+ document.querySelector('#sTiles').replaceChildren(tile('Solved',String(t.solved)),tile('Average time',t.timed?Act.span(t.averageMs):'—',`From ${t.timed} timed solves`),tile('Total time',t.timed?Act.span(t.totalMs):'—'),
+  tile('Fastest',time(t.fastest),t.fastest?.name),tile('Slowest',time(t.slowest),t.slowest?.name),tile('With editorial',String(t.editorial),'Editorial opened before solving'),tile('No editorial detected',String(t.clean),'Detection covers Codeforces pages in this browser only'));
+ const unsolved=state.solvedShow==='unsolved';
+ let list=unsolved?all.filter(r=>!r.acceptedAt&&!data.saved[r.key]?.solvedAt):done;
+ if(state.solvedShow==='opened')list=list.filter(r=>r.editorialAt);
+ if(state.solvedShow==='none')list=list.filter(r=>Act.classify(r)==='clean');
+ const by=(k,dir)=>(a,b)=>a[k]==null?b[k]==null?0:1:b[k]==null?-1:(a[k]-b[k])*dir;
+ list.sort({solved:by(unsolved?'lastActiveAt':'acceptedAt',-1),fastest:by('durationMs',1),slowest:by('durationMs',-1),high:by('rating',-1),low:by('rating',1),saved:by('savedAt',-1)}[state.solvedSort]);
+ const ul=document.querySelector('#sList');
+ ul.replaceChildren(...list.slice(0,state.solvedLimit).map(r=>{
+  const p=Lib.view(r.key,{name:r.name,rating:r.rating,tags:r.tags},data.cols,meta),v=data.saved[r.key],status=r.acceptedAt?'completed':v?Lib.status(v):'todo';
+  return h('li',{class:'problem'},h('div',{class:'main'},h('div',{class:'line'},h('span',{class:'pid'},p.id),title(p),ratingTag(p.rating)),
+   h('div',{class:'line meta'},h('span',{class:'pill st-'+status},Lib.STATUSES[status]),v?.marked&&v.collectionId?colTag(Lib.collectionOf(v,data.cols)):null),
+   solveLine(r.key),r.acceptedAt&&r.editorialAt?h('div',{class:'line solve'},h('span',{},editorialText(r,r.acceptedAt))):null),
+   h('div',{class:'actions'},r.saved?iconBtn('pencil','Edit notes and details',()=>editor(r.key)):iconBtn('bookmark','Save to library',()=>edit('save',[r.key,{name:p.name,rating:p.rating,tags:p.tags}],'Saved to library')),iconBtn('open','Open on Codeforces',()=>chrome.tabs.create({url:p.url}))));
+ }));
+ if(!list.length)ul.append(h('li',{class:'plain'},empty('timer','Nothing here yet','Solve a problem with Upsolve running and it is recorded automatically.')));
+ if(list.length>state.solvedLimit)ul.append(h('li',{class:'plain'},h('button',{type:'button',class:'wide',onclick:()=>{state.solvedLimit+=60;draw()}},`Show more (${list.length-state.solvedLimit})`)));
+}
+
+const renderers={overview,library,solved,revisit,queue,suggest:suggestions};
 function draw(){
  const c=Lib.counts(data.items);
  document.querySelectorAll('#subnav button').forEach(b=>{b.setAttribute('aria-selected',b.dataset.panel===state.panel);if(b.dataset.panel==='revisit')b.dataset.badge=c.due||''});
@@ -247,16 +298,17 @@ const go=panel=>{state.panel=panel;document.body.scrollTop=0;draw()};
 let busy=false;
 async function refresh(){
  const $h=document.querySelector('#handle'),msg=document.querySelector('#msg'),btn=document.querySelector('#sync'),name=$h.value.trim();
- if(!name)return msg.textContent='Enter your Codeforces handle.';
- if(busy)return;busy=true;btn.disabled=true;btn.classList.add('spin');msg.textContent='Refreshing…';
+ if(!name)return U.tell(msg,'Enter your handle','error');
+ if(busy)return;busy=true;btn.disabled=true;btn.classList.add('spin');U.tell(msg,'Refreshing…','loading');
  document.querySelector('#panel-overview').classList.add('loading');
  try{
   await U.set('handle',name);
   const q=encodeURIComponent(name),[user]=await U.api('user.info?handles='+q),subs=await U.api('user.status?handle='+q),probs=await U.problems();
-  let stats;
-  await store.edit(saved=>{const r=study(subs,probs,user.rating,saved);stats=r.stats;return JSON.stringify(r.saved)===JSON.stringify(saved)?saved:r.saved});
-  await U.set('study',stats);msg.textContent='';
- }catch(e){msg.textContent=e.message}
+  const saved=await U.get('saved',{}),r=study(subs,probs,user.rating,saved),stats=r.stats,patches={};
+  for(const [k,v] of Object.entries(r.saved))for(const [f,x] of Object.entries(v||{}))if(JSON.stringify(x)!==JSON.stringify(saved[k]?.[f]))(patches[k]??={})[f]=x;
+  await store.edit('merge',patches);
+  await U.set('study',stats);U.tell(msg,'Updated','ok',3000);
+ }catch(e){U.tell(msg,e.message,'error')}
  busy=false;btn.disabled=false;btn.classList.remove('spin');document.querySelector('#panel-overview').classList.remove('loading');
 }
 
@@ -265,8 +317,9 @@ const $=s=>document.querySelector(s);
 $('#subnav').replaceChildren(...Object.entries(panels).map(([id,label])=>h('button',{type:'button',role:'tab','data-panel':id,onclick:()=>go(id)},label)));
 $('#search').oninput=e=>{state.q=e.target.value;state.limit=60;library()};
 $('#filterBtn').onclick=()=>{state.filtersOpen=!state.filtersOpen;library()};
-for(const [id,k] of [['#fCollection','collection'],['#fStatus','status'],['#fTag','tag'],['#fRevisit','revisit'],['#fMin','min'],['#fMax','max']])
+for(const [id,k] of [['#fCollection','collection'],['#fStatus','status'],['#fTag','tag'],['#fRevisit','revisit'],['#fEditorial','editorial'],['#fDays','days'],['#fMin','min'],['#fMax','max']])
  $(id).oninput=e=>{state[k]=e.target.value;state.limit=60;library()};
+for(const [id,k] of [['#sRange','solvedDays'],['#sShow','solvedShow'],['#sSort','solvedSort']])$(id).onchange=e=>{state[k]=e.target.value;state.solvedLimit=60;solved()};
 $('#fReset').onclick=()=>showLibrary({});
 $('#sort').onchange=e=>{state.sort=e.target.value;U.set('libSort',state.sort);library()};
 for(const [id,v] of [['#viewList','list'],['#viewGrid','grid']])$(id).onclick=()=>{state.view=v;U.set('libView',v);library()};
@@ -276,7 +329,7 @@ $('#sync').onclick=refresh;
 $('#handle').onkeydown=e=>{if(e.key==='Enter')refresh()};
 $('#goal').onchange=async e=>{await U.set('goal',Math.max(1,+e.target.value||10));load()};
 
-const KEEP=/^(saved|collections|libView|libSort|goal|handle|settings|theme|times|muted|per|timer|p:.+)$/;
+const KEEP=/^(saved|solves|visits|editorials|screen|me|collections|libView|libSort|goal|handle|settings|theme|times|muted|per|timer|p:.+)$/;
 $('#export').onclick=async()=>{const d=Object.fromEntries(Object.entries(await chrome.storage.local.get(null)).filter(([k])=>KEEP.test(k)));
  h('a',{href:URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'})),download:'upsolve-backup.json'}).click();toast('Backup exported')};
 // a file picker can close the popup, so restoring happens in a tab
@@ -287,11 +340,13 @@ $('#file').onchange=async e=>{
  catch{toast('That file is not an Upsolve backup',{tone:'error'})}
  e.target.value=''};
 
-chrome.storage.onChanged.addListener(c=>{if(c.saved||c.study||c.collections||c.settings||c.goal||c.ps)load()});
+chrome.storage.onChanged.addListener(c=>{if(c.saved||c.study||c.collections||c.settings||c.goal||c.ps||c.solves)load()});
 (async()=>{
  state.view=await U.get('libView','list');state.sort=await U.get('libSort','recent');$('#sort').value=state.sort;
  const name=await U.get('handle','');$('#handle').value=name;await load();
- if(name){const s=await U.get('study');if(!s||Date.now()-s.at>36e5)refresh()}
+ U.send({type:'sync'}).catch(()=>{});
+ // the full refresh downloads every submission, so it runs at most every six hours
+ if(name){const s=await U.get('study');if(!s||Date.now()-s.at>216e5)refresh()}
  if(location.hash==='#restore')setTimeout(()=>tab('s'),100);
 })();
 })();

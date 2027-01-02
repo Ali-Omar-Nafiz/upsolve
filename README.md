@@ -10,7 +10,13 @@ Upsolve is a Manifest V3 browser extension for **Google Chrome** and **Microsoft
 
 **Practice**
 - Save problems from a problem page into collections, with notes, search, filters, sorting, bulk actions and scheduled revisits.
-- Practice tab: overview, library, revisit list, upsolve queue and suggestions from weak topics.
+- Practice tab: overview, library, solve history, revisit list, upsolve queue and suggestions from weak topics.
+- Status is automatic: **To solve** when saved, **Practicing** after a submission, three minutes of active work or an editorial visit, **Completed** on Accepted. Collections are separate and never change it.
+
+**Solving history and activity**
+- Solving time saved per problem when a submission is Accepted, with the submission ID and date.
+- Editorial visits recorded and used to classify each solve. "No editorial detected" is not proof of independent solving.
+- Codeforces Activity tab: daily screen time by category, with daily, weekly and monthly charts.
 
 **Contests and timers**
 - Contest list for Codeforces, AtCoder, LeetCode and CodeChef, with reminders for all rounds or per round.
@@ -21,13 +27,14 @@ Upsolve is a Manifest V3 browser extension for **Google Chrome** and **Microsoft
 - Problem tags and rating hidden until you reveal them.
 - Profile statistics: summary, heatmap, rating chart, tag chart and unsolved list.
 - Rating graph comparison of up to five users in total, including the profile you are viewing.
-- Division-wise problem picker and contest dates on the problemset.
-- Country, city and organization standings, with official or estimated rating changes.
+- Division-wise problem picker that looks like the native problemset and follows **Hide solved problems** and **Show tags for unsolved problems**, plus contest dates.
+- **My country / city / organization** standings filtered in the page, with official or estimated rating changes.
+- An automatic status box on each problem.
 
 **Appearance**
 - Light, dark, AMOLED and system themes. Most features can be switched off in Settings.
 
-This list comes from the source code. The automated tests cover the underlying logic, not behaviour on the live sites.
+The automated tests cover the underlying logic, not behaviour on the live sites.
 
 ## Screenshots
 
@@ -66,14 +73,13 @@ popup.*           toolbar popup
 icons/            extension icons
 test.js           unit tests
 docs/             installation, development, architecture, history
-archive/          historical snapshots (not loaded)
 ```
 
 ## Permissions
 
 | Permission | Why |
 |---|---|
-| `storage`, `unlimitedStorage` | Settings, timers, your library and cached Codeforces data |
+| `storage`, `unlimitedStorage` | Settings, timers, your library, solve history, screen time and cached Codeforces data |
 | `alarms` | Contest reminders, timer warnings, periodic refresh |
 | `notifications` | Showing those reminders |
 | `offscreen` | Playing the timer sound |
@@ -84,12 +90,14 @@ Your data stays in the browser. The extension has no server or analytics.
 
 ## Known limitations
 
-- Reminders need the browser to be running.
-- No gym standings; team entries are left out of standings.
+- Group standings need the full standings and rated-user list from the API, which can be slow for large contests and is not available for private contests or hidden standings.
+- Editorial detection covers Codeforces pages in this browser. An editorial covers a whole contest, so it marks every problem of that contest you are working on. Editorials read elsewhere are not seen.
+- Solving time is the problem timer's time at the Accepted submission. Pause it when you stop: a running stopwatch counts time away from the page. It is paused while the browser is closed (applied at the next start). No duration is stored if there was no timer or a fixed timer had run out.
+- Accepted submissions are noticed on the problem page within seconds, on other visible Codeforces tabs, when the popup opens, or within about five minutes for a problem opened in the last day.
+- Screen time counts a focused, visible Codeforces tab with input in the last few minutes (default 5), or the Upsolve popup open over a Codeforces tab. Reload tabs that were open before an update. Time before installing this version is not known.
+- History before this version has solved status but no solving time, except timers that had already stopped on Accepted.
+- Reminders need the browser to be running. No gym standings.
 - Performance and estimated rating changes are approximations.
-- A problem's date is the date of the contest it is listed under.
-- Tags are not hidden in Codeforces problem lists.
-- Country comes from the user's Codeforces profile and is not verified.
 - Site changes can break page features without failing any test.
 
 ## Contributing

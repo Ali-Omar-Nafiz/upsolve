@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Upsolve</title><link rel="stylesheet" href="popup.css"></head><body>
 <header class="top-bar"><div class="brand"><img src="icons/48.png" alt=""><h1>Upsolve</h1><small id="ver"></small></div>
-<nav aria-label="Sections"><button type="button" data-tab="c" data-icon="calendar">Contests</button><button type="button" data-tab="t" data-icon="timer">Timer</button><button type="button" data-tab="p" data-icon="book">Practice</button><button type="button" data-tab="s" data-icon="sliders">Settings</button></nav></header>
+<nav aria-label="Sections"><button type="button" data-tab="c" data-icon="calendar">Contests</button><button type="button" data-tab="t" data-icon="timer">Timer</button><button type="button" data-tab="p" data-icon="book">Practice</button><button type="button" data-tab="a" data-icon="zap">Activity</button><button type="button" data-tab="s" data-icon="sliders">Settings</button></nav></header>
 
 <main id="c">
 <section class="box reminder"><label><span><b>Contest reminders</b><small>Notify me before rounds start</small></span><input type="checkbox" role="switch" class="sw" id="notify"></label><div class="row" id="chips" aria-label="Remind me this long before"></div></section>
@@ -30,27 +30,42 @@
  <div id="filters" class="box filters" hidden>
   <select id="fCollection" aria-label="Filter by collection"></select><select id="fStatus" aria-label="Filter by status"></select>
   <select id="fTag" aria-label="Filter by tag"></select><select id="fRevisit" aria-label="Filter by revisit"></select>
+  <select id="fEditorial" aria-label="Filter by editorial use"></select><select id="fDays" aria-label="Filter by solved date"></select>
   <input id="fMin" type="number" step="100" min="0" placeholder="Min rating" aria-label="Minimum rating"><input id="fMax" type="number" step="100" min="0" placeholder="Max rating" aria-label="Maximum rating">
   <button type="button" class="link" id="fReset">Clear filters</button></div>
  <div class="rail" id="rail" aria-label="Collections"></div>
- <div class="list-head"><small id="count"></small><select id="sort" aria-label="Sort by"><option value="recent">Recently saved</option><option value="oldest">Oldest saved</option><option value="ratingUp">Rating: low to high</option><option value="ratingDown">Rating: high to low</option><option value="title">Title</option></select>
+ <div class="list-head"><small id="count"></small><select id="sort" aria-label="Sort by"><option value="recent">Recently saved</option><option value="oldest">Oldest saved</option><option value="ratingUp">Rating: low to high</option><option value="ratingDown">Rating: high to low</option><option value="title">Title</option><option value="solved">Recently solved</option><option value="fastest">Fastest solved</option><option value="slowest">Slowest solved</option></select>
   <div class="segmented small"><button type="button" id="viewList" data-icon="list" title="List view" aria-label="List view"></button><button type="button" id="viewGrid" data-icon="grid" title="Grid view" aria-label="Grid view"></button></div></div>
  <div id="bulk" class="bulk" hidden></div>
  <ul id="marks"></ul>
 </div>
+<div class="panel" id="panel-solved" hidden><div class="tiles" id="sTiles"></div>
+ <div class="solved-bar"><select id="sShow" aria-label="Show"></select><select id="sRange" aria-label="Solved within"></select><select id="sSort" aria-label="Sort solves"></select></div><ul id="sList" class="problems list"></ul></div>
 <div class="panel" id="panel-revisit" hidden><div id="revisit"></div></div>
 <div class="panel" id="panel-queue" hidden><ul id="queue" class="problems list"></ul></div>
 <div class="panel" id="panel-suggest" hidden><p class="hint">Unsolved problems from your three weakest topics, just above your rating.</p><ul id="weak" class="problems list"></ul></div>
 </main>
 
+<main id="a" hidden>
+<section class="box pad today"><small>Today on Codeforces</small><b id="aToday"></b><p class="live" id="aLive" role="status"></p><ul id="aBreak" class="bars"></ul></section>
+<div class="tiles" id="aTiles"></div>
+<div class="list-head"><div class="segmented small" id="aUnit" role="group" aria-label="Chart period"></div><small id="aPeak"></small></div>
+<section class="box pad"><div class="chart" id="aChart"></div><p class="hint" id="aRead" role="status"></p></section>
+<h2>Editorial</h2><div class="tiles" id="aEdTiles"></div><ul class="box rows" id="aEditorials"></ul>
+<h2>Daily history</h2><ul class="box rows" id="aHistory"></ul>
+<p class="hint">Counts only while a Codeforces tab is focused and you are active. Stored in this browser only.</p></main>
+
 <main id="s" hidden>
 <h2>Problem solving</h2><section class="box">
 <label><span>Hide problem ratings<small>Reveal them with a click</small></span><input type="checkbox" role="switch" class="sw" id="hideRatings"></label>
 <label><span>Hide problem tags<small>Also covers unsolved problems in your library</small></span><input type="checkbox" role="switch" class="sw" id="hideTags"></label>
-<label><span>Problem stopwatch<small>Stops when your solution is Accepted</small></span><input type="checkbox" role="switch" class="sw" id="problemTimer"></label>
+<label><span>Problem stopwatch<small>Stops on Accepted and records your solving time</small></span><input type="checkbox" role="switch" class="sw" id="problemTimer"></label>
 <label><span>Reading delay<small>Minutes before the stopwatch starts</small></span><input type="number" min="0" max="30" id="delay"></label>
 <label><span>Timer sound<small>Beep on warnings and time up</small></span><input type="checkbox" role="switch" class="sw" id="sound"></label>
 <label><span>Timer warnings<small>Minutes left, comma separated</small></span><input id="warn" placeholder="10,5" inputmode="numeric"></label></section>
+<h2>Activity</h2><section class="box">
+<label><span>Codeforces screen time<small>Daily usage of focused Codeforces tabs</small></span><input type="checkbox" role="switch" class="sw" id="screenTime"></label>
+<label><span>Idle after<small>Minutes without input before time stops counting</small></span><input type="number" min="1" max="30" id="idle"></label></section>
 <h2>Profile</h2><section class="box">
 <label><span>Profile statistics<small>Charts and unsolved list on profiles</small></span><input type="checkbox" role="switch" class="sw" id="profileStats"></label>
 <label><span>Compare users<small>Overlay rating graphs</small></span><input type="checkbox" role="switch" class="sw" id="compare"></label></section>
@@ -66,5 +81,5 @@
 <label><span>Reset settings<small>Settings, theme and reminders</small></span><button type="button" id="defaults" class="danger">Reset</button></label></section>
 <p class="hint">Your data stays in this browser. Upsolve contacts only Codeforces, AtCoder, LeetCode and CodeChef, and has no analytics or server of its own.</p></main>
 <div id="toasts" role="status" aria-live="polite"></div>
-<script src="shared.js"></script><script src="icons.js"></script><script src="library.js"></script><script src="ui.js"></script><script src="popup.js"></script><script src="study.js"></script><script src="practice.js"></script>
+<script src="shared.js"></script><script src="activity.js"></script><script src="icons.js"></script><script src="library.js"></script><script src="ui.js"></script><script src="popup.js"></script><script src="study.js"></script><script src="practice.js"></script><script src="screen.js"></script>
 </body></html>

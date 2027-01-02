@@ -2,8 +2,16 @@
 const cid=+location.pathname.split('/')[2],page=document.querySelector('#pageContent');
 if(!page||cid>=100000||(await U.get('settings',U.defaults)).standingsTools===false)return;
 const el=(tag,text='',cls='')=>Object.assign(document.createElement(tag),{textContent:text,className:cls});
-const card=el('div','','up-filter'),status=el('span',''),start=el('button','Show rating changes','up-btn'),group=el('span','','up-group'),all=el('button','Show all','up-btn'),scopes=[['country','My country'],['city','My city'],['org','My organization']].map(([k,t])=>Object.assign(el('button',t,'up-btn'),{type:'button',scope:k})),select=el('select'),out=el('div');
-select.ariaLabel='Ranking group';
+const card=el('div','','up-filter'),status=el('span','','up-status'),start=el('button','Show rating changes','up-btn'),group=el('span','','up-group'),all=el('button','Show all','up-btn'),scopes=[['country','My country'],['city','My city'],['org','My organization']].map(([k,t])=>Object.assign(el('button',t,'up-btn'),{type:'button',scope:k})),select=el('select'),out=el('div');
+select.ariaLabel='Ranking group';status.setAttribute('role','status');
+// progress line: what is happening now, and for how long
+let clock;
+function say(text,kind=''){
+ clearInterval(clock);status.className='up-status'+(kind?' up-'+kind:'');status.textContent=text;
+ if(kind!=='loading')return;
+ const from=Date.now();clock=setInterval(()=>{const s=Math.round((Date.now()-from)/1000);if(s>=3)status.textContent=`${text} (${s}s)`},1000);
+}
+const many=n=>n.toLocaleString('en-US');
 const label=el('label','Show: ');label.append(select);group.append(...scopes);all.type='button';all.hidden=true;start.type='button';label.hidden=true;card.append(group,label,all,status,start);
 const anchor=page.querySelector('.datatable')||page.firstChild;anchor?anchor.before(card,out):page.append(card,out);
 const me=document.querySelector('#header a[href^="/profile/"]')?.textContent.trim().toLowerCase();
@@ -40,12 +48,14 @@ function draw(){
  const box=el('div','','datatable');box.append(table);out.replaceChildren(...(scope&&pick?[box]:[]));mark();
 }
 const keyOf=u=>scope==='city'?u.city&&`${u.city}, ${u.country}`:u[scope];
-select.onchange=()=>{pick=select.value;draw()};
+select.onchange=()=>{pick=select.value;draw();done()};
 all.onclick=()=>{select.replaceChildren(...[...new Set(rows.map(keyOf).filter(Boolean))].sort().map(v=>new Option(v,v)));select.value=pick;label.hidden=false;all.hidden=true};
 async function loadRows(){
+ say('Checking rating changes…','loading');
  let changes=[];if(contest?.phase!=='CODING')try{changes=await U.api('contest.ratingChanges?contestId='+cid)}catch{}
  official=!!changes.length;
  if(official){rows=changes.map(c=>({handle:c.handle,rank:c.rank,old:c.oldRating,change:c.newRating-c.oldRating}));return}
+ say('Loading standings…','loading');
  const s=await U.api('contest.standings?contestId='+cid);contest=s.contest;
  rows=s.rows.filter(r=>r.party.members.length===1&&r.party.participantType==='CONTESTANT').map(r=>({handle:r.party.members[0].handle,rank:r.rank}));
 }
@@ -53,6 +63,7 @@ async function loadUsers(){
  if(!users){
   let saved=await U.get('u2:'+cid);
   if(!saved||Date.now()-saved.at>86400000){
+   say(`Loading ${many(rows.length)} profiles…`,'loading');
    const list=await U.api('user.ratedList?activeOnly=false&includeRetired=true&contestId='+cid);
    saved={at:Date.now(),map:Object.fromEntries(list.map(u=>[u.handle,[u.country,u.rating,u.city,u.organization]]))};
    if(list.length)await U.set('u2:'+cid,saved);
@@ -62,40 +73,48 @@ async function loadUsers(){
  for(const u of rows){const [country,rating,city,org]=users[u.handle]||[];Object.assign(u,{country,city,org});u.old??=rating}
 }
 function predict(){
- if(!rows.length){status.textContent='No participants to calculate yet.';return}
+ if(!rows.length){say('No participants yet.');return}
  const tied={};for(const u of rows)tied[u.rank]=(tied[u.rank]||0)+1;
  const d=U.predict(rows.map(u=>({rank:official?u.rank:u.rank+tied[u.rank]-1,rating:u.old||1400})));
  rows.forEach((u,i)=>{u.perf=()=>d.perf(i);u.delta=official?u.change:d[i]});
  predicted=true;
- status.textContent=official?'Official rating changes from Codeforces.':'Estimated rating changes, assuming the round is rated. Not official.';
  if(!official&&contest.phase!=='FINISHED')setTimeout(refresh,180000);
 }
-const failed=e=>{status.textContent=e.message};
+const failed=e=>say(e.message||'Failed. Try again.','error');
 let ready;
 const rowsOnce=()=>ready||=loadRows().catch(e=>{ready=null;throw e});
-async function busy(button,text,job){
- button.disabled=true;status.textContent=text;
+let working=false;
+const lock=on=>[...scopes,start,all,select].forEach(c=>c.disabled=on);
+async function busy(text,job){
+ if(working)return;
+ working=true;lock(true);say(text,'loading');
  try{await job()}catch(e){failed(e)}
- button.disabled=false;
+ working=false;lock(false);
+}
+function done(){
+ const who=scope&&(pick?`${pick}: ${many(rows.filter(u=>keyOf(u)===pick).length)} of ${many(rows.length)}`:`No ${{country:'country',city:'city',org:'organization'}[scope]} on your profile. Try Show all.`);
+ say([who,predicted&&(official?'Official changes':'Estimated, not official')].filter(Boolean).join(' · '),'ok');
 }
 async function refresh(){
- if(document.hidden)return setTimeout(refresh,180000);
- ready=null;await busy(start,'Updating…',async()=>{await rowsOnce();if(users||!official)await loadUsers();predict();draw()});
+ if(document.hidden||working)return setTimeout(refresh,180000);
+ ready=null;await busy('Updating…',async()=>{await rowsOnce();if(users||!official)await loadUsers();predict();draw();done()});
 }
-for(const b of scopes){b.setAttribute('aria-pressed',false);b.onclick=async()=>{scopes.forEach(o=>o.disabled=true);await busy(b,'Loading participants…',async()=>{
- await rowsOnce();await loadUsers();
+for(const b of scopes){b.setAttribute('aria-pressed',false);b.onclick=()=>busy('Loading participants…',async()=>{
  const name=document.querySelector('#header a[href^="/profile/"]')?.textContent.trim();
- if(!name)throw Error('Log in to Codeforces to see your own ranking.');
+ if(!name)throw Error('Log in to see your ranking.');
+ await rowsOnce();await loadUsers();
+ say('Filtering…','loading');
  let mine=users[name];
  if(!mine){const [u]=await U.api('user.info?handles='+encodeURIComponent(name));mine=[u.country,u.rating,u.city,u.organization]}
  scope=b.scope;pick=keyOf({country:mine[0],city:mine[2],org:mine[3]});
  for(const o of scopes)o.setAttribute('aria-pressed',o===b);
  label.hidden=true;all.hidden=false;draw();
- status.textContent=pick?`${pick}: ${rows.filter(u=>keyOf(u)===pick).length} participants`:'Your profile does not list this. Use Show all.';
-});scopes.forEach(o=>o.disabled=false)}}
-start.onclick=()=>busy(start,'Calculating…',async()=>{
- if(predicted){if(official){status.textContent='These are the final official changes.';return}ready=null}
+ done();
+})}
+start.onclick=()=>busy('Calculating…',async()=>{
+ if(predicted){if(official){say('Already final.','ok');return}ready=null}
  await rowsOnce();if(users||!official)await loadUsers();
- predict();draw();start.textContent='Refresh';
+ say('Calculating…','loading');await new Promise(r=>setTimeout(r));
+ predict();draw();done();start.textContent='Refresh';
 });
 })();

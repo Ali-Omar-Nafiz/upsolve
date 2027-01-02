@@ -15,7 +15,7 @@ cd <repository folder>
 node test.js
 ```
 
-The tests cover time maths, statistics, rating prediction, reminder planning, the practice logic and the library. They do not run a browser.
+The tests cover time maths, statistics, rating prediction, reminder planning, the practice logic, the library, solve and screen-time tracking, the division filter and the service worker against a mocked Chrome API. They do not run a browser.
 
 ## Load locally
 Follow [INSTALLATION.md](INSTALLATION.md). After each change, click reload on the extension card and refresh Codeforces.
@@ -29,7 +29,7 @@ Follow [INSTALLATION.md](INSTALLATION.md). After each change, click reload on th
 ## Manual browser checklist
 - [ ] Extension loads with no errors in Chrome
 - [ ] Extension loads with no errors in Edge
-- [ ] Popup: all four tabs open in each theme
+- [ ] Popup: all five tabs open in each theme
 - [ ] Contest list loads for all four sites
 - [ ] A contest reminder and a timer warning fire, with sound
 - [ ] Problem page: save, edit and remove a problem; spacing above the timer looks right
@@ -39,6 +39,10 @@ Follow [INSTALLATION.md](INSTALLATION.md). After each change, click reload on th
 - [ ] Problemset picker and date column work
 - [ ] Standings filters and rating changes work
 - [ ] Backup export and restore work
+- [ ] Submit from the editor under a problem; the verdict appears, the stopwatch stops and the status box turns green (live Codeforces)
+- [ ] Toggling Hide solved and Show tags updates the division table (live Codeforces)
+- [ ] Opening a Tutorial link is recorded on the solve
+- [ ] Activity tab grows only while Codeforces is focused
 
 ## Prepare a release
 1. Finish the checklist and `node test.js`.

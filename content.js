@@ -17,6 +17,7 @@ const m=location.pathname.match(/^\/(?:contest\/(\d+)\/problem|problemset\/probl
 const profile=location.pathname.match(/^\/profile\/([^/]+)/);
 if(profile&&page&&settings.profileStats!==false)analytics(decodeURIComponent(profile[1]));
 let scout;
+
 const rankColor=r=>r<1200?'#808080':r<1400?'#008000':r<1600?'#03a89e':r<1900?'#0000ff':r<2100?'#aa00aa':r<2400?'#ff8c00':'#ff0000';
 const hue=t=>[...t].reduce((a,c)=>(a*31+c.charCodeAt(0))%360,7);
 if(side&&m){
@@ -37,29 +38,28 @@ if(side&&m){
    if(!chips.length)return load();
    open=!open;all.textContent=(open?'Hide ':'Get ')+name;chips.forEach(x=>{x.show(open);x.hidden=isR&&!open})});
   // fetched as soon as the problem opens, so the button reveals it at once
-  const load=async()=>{all.disabled=true;
+  const load=async()=>{all.disabled=true;const info=document.createElement('span');out.replaceChildren(info);U.tell(info,`Loading ${name}…`,'loading');
    try{const p=await lookup();vals=p?(isR?(p[3]?[String(p[3])]:[]):p[4]):[];chips=make();out.replaceChildren(...chips);
-    if(!chips.length)out.textContent=isR?'Codeforces has not rated this problem.':'Codeforces lists no tags for this problem.';
+    if(!chips.length){U.tell(info,isR?'Not rated yet':'No tags listed');out.replaceChildren(info)}
     all.disabled=!chips.length}
-   catch{all.disabled=false}};
+   catch{all.disabled=false;U.tell(info,`Could not load ${name}. Try again.`,'error');out.replaceChildren(info)}};
   out.append(...chips);if(!chips.length)load();
   body.append(all,out);
  }
 }
 async function analytics(handle){
- const [c,wait]=card('Statistics');page.append(c);wait.textContent='Loading submissions…';
+ const [c,wait]=card('Statistics');page.append(c);const info=document.createElement('span');wait.append(info);U.tell(info,'Loading submissions…','loading');
  let subs;
  try{const j=await(await fetch('/api/user.status?handle='+encodeURIComponent(handle))).json();if(j.status!=='OK')throw 0;subs=j.result}
- catch{wait.textContent='Couldn’t load submissions. Reload the page to try again.';return}
+ catch{U.tell(info,'Could not load. Reload the page.','error');return}
  c.remove();
  charts(subs,title=>{const [c,b]=card(title);page.append(c);return b});
 }
 if(!m&&settings.dates!==false&&document.querySelector('table.problems')){
  try{
-  let d=await U.get('dates');
-  if(!d||Date.now()-d.at>86400000){const j=await(await fetch('/api/contest.list?gym=false')).json();
-   d={at:Date.now(),map:Object.fromEntries(j.result.map(c=>[c.id,[c.startTimeSeconds,c.name]]))};await U.set('dates',d)}
-  for(const tr of document.querySelectorAll('table.problems tr')){
+  const d={map:await U.contests()};
+  for(const tr of document.querySelectorAll('table.problems:not(.up-pick) tr')){
+   if(tr.querySelector('.up-date'))continue;
    const a=tr.querySelector('a[href*="/problem/"]'),id=a?.getAttribute('href').match(/(?:problemset\/problem|contest)\/(\d+)/)?.[1],c=d.map[id];
    const after=tr.cells[1];if(!after)continue;
    const head=after.tagName==='TH',cell=el(head?'th':'td',head?'Date':'','up-date');after.after(cell);
@@ -69,11 +69,49 @@ if(!m&&settings.dates!==false&&document.querySelector('table.problems')){
  }catch{}
 }
 if(!m)return;
-if(settings.problemTimer===false)return;
+const solveKey=(m[1]||m[2]||m[3])+'/'+m[4];
+const opened=async()=>{
+ const name=document.querySelector('.problem-statement .title')?.textContent.replace(/^\w+\.\s*/,'').trim()||'';
+ const rating=+document.querySelector('span.tag-box[title="Difficulty"]')?.textContent.replace(/\D/g,'')||undefined;
+ const tags=[...document.querySelectorAll('span.tag-box:not([title="Difficulty"])')].map(s=>s.textContent.trim());
+ const handle=document.querySelector('#header a[href^="/profile/"]')?.textContent.trim();
+ await U.send({type:'open',key:solveKey,handle,meta:{contestId:+(m[1]||m[2]||m[3]),index:m[4],name,rating,tags}}).catch(()=>{});
+};
 const cid=+(m[1]||m[2]||m[3]),idx=m[4],key=`p:${cid}${idx}`;
 const handle=document.querySelector('#header a[href^="/profile/"]')?.textContent.trim();
+
+/* ---------- Accepted: stop the stopwatch and mark the problem Completed ---------- */
+let reported=0,checking=false;
+async function check(force){
+ if(!handle||checking||!chrome.runtime?.id||document.hidden&&!force)return;
+ checking=true;
+ try{
+  const mine=(await U.recent(handle)).filter(s=>s.verdict==='OK'&&s.problem.contestId===cid&&s.problem.index.toUpperCase()===idx.toUpperCase());
+  if(mine.length){
+   let timer=await U.get(key);
+   // the first Accepted since the stopwatch started; otherwise the newest one, which still means Completed
+   const hit=[...mine].reverse().find(s=>timer&&!timer.solved&&s.creationTimeSeconds*1000>=timer.since-5000)||mine[0];
+   const at=hit.creationTimeSeconds*1000,stops=timer&&!timer.solved&&at>=timer.since-5000;
+   if(stops||hit.id!==reported){
+    const submission={...hit,creationTimeSeconds:stops?Math.max(hit.creationTimeSeconds,Math.ceil(timer.since/1000)):hit.creationTimeSeconds};
+    await U.send({type:'accepted',handle,submission}).then(()=>reported=hit.id,()=>{});
+    // the stopwatch stops even if the background worker could not be reached
+    timer=await U.get(key);
+    if(stops&&timer&&!timer.solved)await U.set(key,Act.stopped(timer,Math.max(at,timer.since)));
+   }
+  }
+ }catch{} // offline or rate limited: the next round tries again
+ checking=false;
+}
+const watch=()=>{
+ check();setInterval(check,10000);
+ document.addEventListener('visibilitychange',()=>check());
+};
+if(settings.problemTimer===false){await opened();watch();return}
 const fresh=(limit=0,running=true)=>({acc:0,running,start:Date.now(),since:Date.now(),limit,solved:false});
-let t=await U.get(key);if(!t){t=fresh();t.start+=(settings.delay||0)*60000}await U.set(key,t);
+let t=await U.get(key);if(!t){t=fresh();t.start+=(settings.delay||0)*60000}
+else if(t.auto&&!t.solved)t={...U.start(t),auto:false}; // paused only because the browser was closed
+await U.set(key,t);await opened();
 const [box,bar]=card('Problem timer');
 const time=el('b','','up-time'),state=el('div');
 const save=v=>{t=v;U.set(key,t);draw()};
@@ -95,11 +133,5 @@ function draw(){
 }
 draw();setInterval(draw,1000);
 chrome.storage.onChanged.addListener(c=>{if(c[key]){t=c[key].newValue||fresh(0,false);draw()}});
-async function check(){
- if(!handle||!t.running||document.hidden)return;
- try{const j=await(await fetch(`/api/user.status?handle=${encodeURIComponent(handle)}&from=1&count=10`)).json();
-  if(j.status==='OK'&&U.accepted(j.result,cid,idx,t.since))save({...U.pause(t),solved:true});
- }catch{}
-}
-check();setInterval(check,20000);
+watch();
 })();

@@ -92,7 +92,7 @@ const save=t=>{timer=t;U.set('timer',t);tick()};
  $('#theme').value=await U.get('theme','light');$('#theme').onchange=e=>{paint(e.target.value);U.set('theme',e.target.value)};
  $('#ver').textContent=chrome.runtime.getManifest().version;
  $('#defaults').onclick=async()=>{if(await confirmDialog('Reset settings?','Settings, theme and reminder choices go back to their defaults. Your library is not touched.','Reset')){await chrome.storage.local.remove(['settings','times','muted','per','theme','country']);location.reload()}};
- $('#clear').onclick=async()=>{if(await confirmDialog('Clear cached data?','Removes problem timers and cached statistics. Your library, notes and collections stay.','Clear')){await chrome.storage.local.remove(Object.keys(await chrome.storage.local.get(null)).filter(k=>/^(p:|a:|u2?:|ps$|dates$)/.test(k)));toast('Cached data cleared')}};
+ $('#clear').onclick=async()=>{if(await confirmDialog('Clear cached data?','Removes problem timers and cached statistics. Your library, notes and collections stay.','Clear')){await chrome.storage.local.remove(Object.keys(await chrome.storage.local.get(null)).filter(k=>/^(p:|a:|u2?:|subs:|groups:|ps$|dates$)/.test(k)));toast('Cached data cleared')}};
  $$('[data-min]').forEach(b=>b.onclick=()=>save(fresh(+b.dataset.min)));
  $('#custom').onchange=e=>{if(+e.target.value>0)save(fresh(Math.min(600,+e.target.value)));e.target.value=''};
  const mode=async minutes=>{if(!!timer.duration===!!minutes)return;if(timer.running&&!await confirmDialog('Switch mode?','The running timer will be reset.','Switch'))return;save(fresh(minutes))};
