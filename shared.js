@@ -56,6 +56,16 @@ const U={
    const t=r.match(/<time[^>]*>([^<]+)</),l=r.match(/href="\/contests\/([^"]+)"[^>]*>([^<]+)</),d=r.match(/>(\d+):(\d\d)</);
    return t&&l&&d?[{id:'ac'+l[1],site:'AC',name:l[2],start:Date.parse(t[1].replace(' ','T').replace(/(\d\d)(\d\d)$/,'$1:$2')),dur:(d[1]*60+ +d[2])*60000,url:'https://atcoder.jp/contests/'+l[1]}]:[]});
  },
+ // problem sidebar: save, contest, timer, then Codeforces' own boxes, with tags just above the materials
+ arrange(side){
+  if(!side)return;
+  const boxes=[...side.children],find=c=>side.querySelector(':scope>'+c);
+  const contest=boxes.find(b=>b.querySelector('th a[href*="/contest/"],th a[href*="/gym/"]'));
+  const save=find('.up-bookmark'),timer=find('.up-timer'),tags=find('.up-tags');
+  if(contest){if(save)contest.before(save);if(timer)contest.after(timer)}
+  else side.prepend(...[save,timer].filter(Boolean));
+  if(tags){const materials=boxes.find(b=>/Contest materials|Материалы соревнования/i.test(b.querySelector('.caption')?.textContent||''));materials?materials.before(tags):side.append(tags)}
+ },
  // the user's newest submissions, asked from a Codeforces page. skew converts Codeforces time to this computer's clock.
  async recent(handle,count=20){
   const res=await fetch(`/api/user.status?handle=${encodeURIComponent(handle)}&from=1&count=${count}`,{cache:'no-store'});

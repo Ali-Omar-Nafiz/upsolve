@@ -71,3 +71,5 @@ html.up-dark .cell-rejected{color:#ff7474!important}
 #sidebar>.up-card button,#sidebar>.up-card select,#sidebar>.up-card input{margin:0}
 .up-paste{display:block;box-sizing:border-box;width:90%;max-width:240px;height:48px;min-height:40px;margin:8px auto 12px;padding:6px 8px;resize:vertical;font:11px/1.5 "JetBrains Mono",Consolas,monospace;border:1px solid var(--up-line);border-radius:8px;background:var(--up-soft);color:var(--up-fg)}
 .up-paste:focus{outline:0;border-color:var(--up-a)}
+/* a chip row with nothing showing must not leave a second gap */
+#sidebar>.up-card>div>.up-chips:not(:has(>:not([hidden]))){display:none}

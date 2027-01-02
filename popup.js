@@ -17,7 +17,7 @@ function render(){
  let last;
  const card=c=>{
   const big=c===featured,li=el('li','',{className:'card contest '+c.site+(big?' next':'')}),top=el('div','',{className:'top'});
-  const badge=el('span',FULL[c.site]+(c.kind&&c.kind!==c.site?' · '+c.kind:''),{className:'badge'});badge.prepend(logo(c.site));
+  const badge=el('span',FULL[c.site],{className:'badge'});badge.prepend(logo(c.site));
   top.append(badge,el('span','',{className:'status'}));
   const cd=el('b','',{className:'cd'});cd.dataset.id=c.id;
   const when=el('div','',{className:'when'});
@@ -89,6 +89,8 @@ const save=t=>{timer=t;U.set('timer',t);tick()};
  $('#err').textContent=await U.get('error','');
  const s=await U.get('settings',U.defaults);
  for(const k in U.defaults){if(!$('#'+k))continue;const i=$('#'+k),f=i.type==='checkbox'?'checked':'value';i[f]=s[k]??U.defaults[k];i.onchange=()=>{s[k]=i.type==='number'?Math.max(0,+i.value||0):i[f];U.set('settings',s)}}
+ // two frames: the saved state is painted first, then transitions come back for real clicks
+ requestAnimationFrame(()=>requestAnimationFrame(()=>document.documentElement.classList.remove('booting')));
  $('#theme').value=await U.get('theme','light');$('#theme').onchange=e=>{paint(e.target.value);U.set('theme',e.target.value)};
  $('#ver').textContent=chrome.runtime.getManifest().version;
  $('#defaults').onclick=async()=>{if(await confirmDialog('Reset settings?','Settings, theme and reminder choices go back to their defaults. Your library is not touched.','Reset')){await chrome.storage.local.remove(['settings','times','muted','per','theme','country']);location.reload()}};

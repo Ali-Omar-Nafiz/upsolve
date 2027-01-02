@@ -16,12 +16,11 @@ const side=document.querySelector('#sidebar'),page=document.querySelector('#page
 const m=location.pathname.match(/^\/(?:contest\/(\d+)\/problem|problemset\/problem\/(\d+)|gym\/(\d+)\/problem)\/(\w+)/);
 const profile=location.pathname.match(/^\/profile\/([^/]+)/);
 if(profile&&page&&settings.profileStats!==false)analytics(decodeURIComponent(profile[1]));
-let scout;
 
 const rankColor=r=>r<1200?'#808080':r<1400?'#008000':r<1600?'#03a89e':r<1900?'#0000ff':r<2100?'#aa00aa':r<2400?'#ff8c00':'#ff0000';
 const hue=t=>[...t].reduce((a,c)=>(a*31+c.charCodeAt(0))%360,7);
 if(side&&m){
- const [c,body]=card('Tags and rating');scout=c;
+ const [c,body]=card('Tags and rating');c.classList.add('up-tags');side.append(c);U.arrange(side);
  const spans=[...document.querySelectorAll('span.tag-box')];
  spans[0]?.closest('.sidebox')?.classList.add('up-native');
  const pm=location.pathname.match(/(\d+)\/(?:problem\/)?(\w+)\/?$/);
@@ -120,10 +119,7 @@ const custom=Object.assign(el('input'),{type:'number',min:1,max:600,placeholder:
 custom.onchange=()=>{if(+custom.value>0)save(fresh(custom.value*60000))};
 const modes=el('div');modes.append(...[0,15,30,45,60].map(n=>btn(n?n+'m':'Stopwatch',()=>save(fresh(n*60000)))),custom);
 bar.append(time,state,toggle,btn('Reset',()=>save(fresh(t.limit,false))),modes);
-// directly under the save card; if that loads later, it prepends itself above this one
-const saveCard=side?.querySelector(':scope>.up-bookmark');
-if(saveCard)saveCard.after(box);else(side||page||document.body).prepend(box);
-if(scout)side.append(scout);
+box.classList.add('up-timer');(side||page||document.body).prepend(box);U.arrange(side);
 function draw(){
  const x=U.elapsed(t),over=t.limit&&x>=t.limit;
  if(over&&t.running)return save({...U.pause(t),acc:t.limit});

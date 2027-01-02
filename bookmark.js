@@ -51,7 +51,7 @@ const card=el('div',{className:'card'}),layer=el('div');
 root.append(el('style',{textContent:CSS}),card,layer);
 // keep Codeforces keyboard shortcuts away from our fields
 root.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')close(true)});
-side.prepend(host);
+side.prepend(host);if(side.id==='sidebar')U.arrange(side);
 
 let saved=await U.get('saved',{}),cfg=await U.get('collections',{}),removed=false,flush=()=>{};
 let solves=await U.get('solves',{}),handle=await U.get('me'),cache=handle?await U.get('subs:'+handle.toLowerCase()):null;

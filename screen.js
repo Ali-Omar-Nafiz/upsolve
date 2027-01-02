@@ -28,20 +28,8 @@ function draw(){
  read(points.at(-1));
  document.querySelectorAll('#aUnit button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.unit===unit));
 
- editorials(tile);
-
  $('#aHistory').replaceChildren(...(s.days.length?s.days.slice().reverse().slice(0,60).map(d=>h('li',{},h('span',{},day(d.date)),h('em',{},dur(d.ms))))
   :[h('li',{class:'hint'},'History appears after you spend time on Codeforces.')]));
-}
-// time spent reading editorials, and the problems they were opened for
-function editorials(tile){
- const spent=n=>Array.from({length:n},(_,i)=>{const d=new Date();d.setDate(d.getDate()-i);return data[Act.dayKey(d.getTime())]?.editorial||0}).reduce((a,b)=>a+b,0);
- const list=Object.entries(solves).filter(([,r])=>r.editorialAt).sort((a,b)=>b[1].editorialAt-a[1].editorialAt);
- $('#aEdTiles').replaceChildren(tile('Read today',dur(spent(1))),tile('Last 7 days',dur(spent(7))),tile('Problems',String(list.length),'Problems whose editorial you opened'));
- const how=r=>!r.acceptedAt?'Not solved yet':r.editorialAt<r.acceptedAt?'Before solving':'After solving';
- $('#aEditorials').replaceChildren(...(list.length?list.slice(0,10).map(([k,r])=>h('li',{},h('a',{href:Act.url(k),target:'_blank'},k.replace('/','')+(r.name?' · '+r.name:'')),
-   h('em',{},how(r)+' · '+UNITS.day.text(r.editorialAt))))
-  :[h('li',{class:'hint'},'Editorials you open are listed here.')]));
 }
 $('#aUnit').replaceChildren(...Object.entries(UNITS).map(([k,u])=>h('button',{type:'button','data-unit':k,onclick:()=>{unit=k;draw()}},u.label)));
 Promise.all([U.get('screen',{}),U.get('solves',{})]).then(([a,b])=>{data=a;solves=b;draw()});
